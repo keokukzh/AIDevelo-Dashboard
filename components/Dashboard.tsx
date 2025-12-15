@@ -1,14 +1,14 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { Card } from './ui/Card';
 import { Button } from './ui/Button';
 import { AgentConfig, CallLog, AgentLanguage } from '../types';
 import { 
   LayoutDashboard, Phone, Calendar, Settings, Activity, Mic, 
-  MoreHorizontal, PhoneIncoming, Clock, CheckCircle2, XCircle, Play, Globe,
-  Bell, Search, ChevronDown, ArrowUpRight, ArrowDownRight, Users, PhoneMissed,
-  RefreshCw, Link as LinkIcon, CalendarCheck, Sparkles, MapPin, User, Plus,
-  ChevronLeft, ChevronRight, Grid, List, X, FileText, UploadCloud, MessageSquare,
-  Save, Wand2, Volume2, PauseCircle, PlayCircle
+  MoreHorizontal, Clock, CheckCircle2, XCircle, Play, Globe,
+  Bell, Search, ArrowUpRight, ArrowDownRight, Users, PhoneMissed,
+  RefreshCw, Link as LinkIcon, Sparkles, User, Plus,
+  ChevronLeft, ChevronRight, X, FileText, UploadCloud,
+  Save, Wand2, PlayCircle, PauseCircle, Loader2
 } from 'lucide-react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 
@@ -103,7 +103,12 @@ export const Dashboard: React.FC<DashboardProps> = ({ agentConfig, onSettingsCli
 
   // Agent Setup State
   const [setupConfig, setSetupConfig] = useState<AgentConfig>(agentConfig);
-  const [activeVoice, setActiveVoice] = useState<string | null>(null);
+  const [activeVoice, setActiveVoice] = useState<string | null>('sarah');
+  const [playingVoiceId, setPlayingVoiceId] = useState<string | null>(null);
+  const [testMessage, setTestMessage] = useState('');
+  const [chatHistory, setChatHistory] = useState<{role: 'user' | 'agent', text: string}[]>([
+    {role: 'agent', text: `Grüezi! Ich bin ${agentConfig.name}, die Assistentin von ${agentConfig.businessName}. Wie kann ich Ihnen helfen?`}
+  ]);
 
   const voices = [
     { id: 'sarah', name: 'Sarah (Swiss German)', gender: 'Female', premium: false },
@@ -124,8 +129,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ agentConfig, onSettingsCli
   };
 
   const handleSaveAppointment = () => {
-    if (!newApptData.patient) return; // Basic validation
-    
+    if (!newApptData.patient) return; 
     const newAppt: Appointment = {
       id: Date.now(),
       date: newApptData.date,
@@ -136,9 +140,42 @@ export const Dashboard: React.FC<DashboardProps> = ({ agentConfig, onSettingsCli
       type: 'manual',
       status: 'confirmed'
     };
-    
     setAppointments([...appointments, newAppt]);
     setIsModalOpen(false);
+  };
+
+  const handleSendMessage = () => {
+    if (!testMessage.trim()) return;
+    const newHistory = [...chatHistory, {role: 'user', text: testMessage} as const];
+    setChatHistory(newHistory);
+    setTestMessage('');
+    
+    // Simulating AI Response
+    setTimeout(() => {
+        setChatHistory(prev => [...prev, {
+            role: 'agent', 
+            text: "Das habe ich verstanden. Ich schaue kurz im Kalender nach... Ja, am Dienstag um 14:00 Uhr wäre noch ein Termin für eine Dentalhygiene frei. Passt Ihnen das?"
+        }]);
+    }, 1000);
+  };
+
+  const handlePlayVoiceSample = (voiceId: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (playingVoiceId === voiceId) {
+      setPlayingVoiceId(null);
+      return;
+    }
+    setPlayingVoiceId(voiceId);
+    
+    // In a real application, this would call:
+    // POST https://api.elevenlabs.io/v1/text-to-speech/{voiceId}
+    // with body: { "text": "Grüezi, ich bin der neue AI Agent", "model_id": "eleven_multilingual_v2" }
+    // For this demo, we simulate playback delay.
+    console.log(`[ElevenLabs] Playing sample for voice ${voiceId}: "Grüezi, ich bin der neue AI Agent"`);
+    
+    setTimeout(() => {
+      setPlayingVoiceId(null);
+    }, 3000);
   };
 
   const renderAgentSetup = () => (
@@ -211,8 +248,16 @@ export const Dashboard: React.FC<DashboardProps> = ({ agentConfig, onSettingsCli
                                  <div className="text-xs text-slate-500">{voice.gender} • {voice.premium ? 'Premium' : 'Standard'}</div>
                                </div>
                             </div>
-                            <button className="text-slate-400 hover:text-swiss-red transition-colors">
-                               <PlayCircle className="w-6 h-6" />
+                            <button 
+                              onClick={(e) => handlePlayVoiceSample(voice.id, e)}
+                              className={`transition-colors ${playingVoiceId === voice.id ? 'text-swiss-red' : 'text-slate-400 hover:text-swiss-red'}`}
+                              title="Stimme testen"
+                            >
+                               {playingVoiceId === voice.id ? (
+                                 <PauseCircle className="w-6 h-6 animate-pulse" />
+                               ) : (
+                                 <PlayCircle className="w-6 h-6" />
+                               )}
                             </button>
                          </div>
                        ))}
@@ -318,34 +363,19 @@ export const Dashboard: React.FC<DashboardProps> = ({ agentConfig, onSettingsCli
           <div className="space-y-6">
              <Card 
                title="Test Simulator" 
-               className="h-full flex flex-col"
+               className="h-full flex flex-col min-h-[600px]"
                description="Testen Sie den Agenten direkt hier im Browser."
              >
-                <div className="flex flex-col h-[600px] -m-2">
+                <div className="flex flex-col h-full -m-2">
                    <div className="flex-1 bg-slate-50 rounded-lg border border-slate-200 p-4 overflow-y-auto space-y-4 mb-4">
-                      {/* Chat Messages Mock */}
-                      <div className="flex justify-end">
-                         <div className="bg-slate-800 text-white px-4 py-2 rounded-2xl rounded-tr-none text-sm max-w-[80%] shadow-sm">
-                            Guten Tag, haben Sie noch Termine für eine Dentalhygiene nächste Woche frei?
-                         </div>
-                      </div>
-                      <div className="flex justify-start">
-                         <div className="bg-white border border-slate-200 text-slate-800 px-4 py-2 rounded-2xl rounded-tl-none text-sm max-w-[80%] shadow-sm">
-                            <span className="text-[10px] text-swiss-red font-bold block mb-1">Agent {setupConfig.name}</span>
-                            Guten Tag! Ja, ich schaue gerne nach. Nächste Woche hätte ich am Dienstag um 14:00 Uhr oder am Donnerstag um 09:30 Uhr noch etwas frei. Passt Ihnen einer dieser Termine?
-                         </div>
-                      </div>
-                      <div className="flex justify-end">
-                         <div className="bg-slate-800 text-white px-4 py-2 rounded-2xl rounded-tr-none text-sm max-w-[80%] shadow-sm">
-                            Dienstag 14:00 Uhr klingt gut.
-                         </div>
-                      </div>
-                       <div className="flex justify-start">
-                         <div className="bg-white border border-slate-200 text-slate-800 px-4 py-2 rounded-2xl rounded-tl-none text-sm max-w-[80%] shadow-sm">
-                            <span className="text-[10px] text-swiss-red font-bold block mb-1">Agent {setupConfig.name}</span>
-                            Wunderbar. Ich habe Sie für Dienstag, 14:00 Uhr für eine Dentalhygiene eingetragen. Darf ich noch Ihren Namen notieren?
-                         </div>
-                      </div>
+                      {chatHistory.map((msg, idx) => (
+                        <div key={idx} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+                           <div className={`${msg.role === 'user' ? 'bg-slate-800 text-white rounded-tr-none' : 'bg-white border border-slate-200 text-slate-800 rounded-tl-none'} px-4 py-2 rounded-2xl text-sm max-w-[80%] shadow-sm`}>
+                              {msg.role === 'agent' && <span className="text-[10px] text-swiss-red font-bold block mb-1">Agent {setupConfig.name}</span>}
+                              {msg.text}
+                           </div>
+                        </div>
+                      ))}
                    </div>
 
                    {/* Controls */}
@@ -353,10 +383,13 @@ export const Dashboard: React.FC<DashboardProps> = ({ agentConfig, onSettingsCli
                       <div className="flex gap-2 mb-3">
                          <input 
                            type="text" 
+                           value={testMessage}
+                           onChange={(e) => setTestMessage(e.target.value)}
+                           onKeyDown={(e) => e.key === 'Enter' && handleSendMessage()}
                            placeholder="Nachricht schreiben..." 
                            className="flex-1 p-2 border border-slate-300 rounded-md text-sm focus:ring-2 focus:ring-slate-200 focus:border-slate-400"
                          />
-                         <Button size="sm" className="bg-slate-900">Senden</Button>
+                         <Button size="sm" className="bg-slate-900" onClick={handleSendMessage}>Senden</Button>
                       </div>
                       
                       <div className="flex items-center justify-between p-3 bg-slate-100 rounded-lg border border-slate-200">
